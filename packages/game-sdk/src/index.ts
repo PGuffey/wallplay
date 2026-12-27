@@ -13,6 +13,10 @@ export interface GameContext {
 export interface Game {
   update(seconds: number): void
   draw(ctx: CanvasRenderingContext2D): void
+  /** Rebuild cached wall geometry on a live sandbox edit. The context now carries this snapshot. */
+  wallChanged?(wall: GameContext['wall']): void
+  /** Draw collision geometry in wall coordinates on a separate developer overlay. */
+  drawDebug?(ctx: CanvasRenderingContext2D): void
   pause(): void
   resume(): void
   dispose(): void

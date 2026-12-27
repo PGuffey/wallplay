@@ -8,6 +8,9 @@ const scheme: Record<Action, string[]> = {
 export function input(target: Window) {
   const held = new Set<string>()
   const press = (e: KeyboardEvent) => {
+    const focused = e.target as HTMLElement | null
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+        focused?.closest?.('input, select, textarea, [contenteditable]')) return
     if (Object.values(scheme).some(keys => keys.includes(e.code))) {
       e.preventDefault()
       held.add(e.code)
