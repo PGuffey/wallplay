@@ -5,6 +5,8 @@ export interface Desktop {
   displays(): Promise<DisplayInfo[]>
   load(displayId: string): Promise<Setup>
   save(setup: Setup): Promise<void>
+  sandboxLayouts(): Promise<Wall[]>
+  saveSandbox(layouts: Wall[]): Promise<void>
   exportWall(wall: Wall): Promise<boolean>
   output(displayId: string | null): Promise<void>
   onClosed(callback: () => void): () => void

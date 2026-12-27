@@ -13,6 +13,7 @@
   },
   "scripts": {
     "start": "npm run build && electron apps/desktop",
+    "sandbox": "npm run build && electron apps/desktop --sandbox",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint apps packages games tests scripts",

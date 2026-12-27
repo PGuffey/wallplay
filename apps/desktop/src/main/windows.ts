@@ -45,5 +45,6 @@ export function windows() {
     await output.loadFile(page, { hash: 'output' })
     if (!testing && screen.getDisplayMatching(control.getBounds()).id !== display.id) control.focus()
   }
-  return { control, setOutput, start: () => control.loadFile(page) }
+  const hash = process.argv.includes('--sandbox') ? 'sandbox' : ''
+  return { control, setOutput, start: () => control.loadFile(page, { hash }) }
 }

@@ -6,7 +6,8 @@ import { clamp, fitObject } from '@wallplay/geometry'
 export type Tool = 'select' | WallObject['kind']
 type Drag = { start: Point; original: WallObject; anchor?: Point; creating: boolean }
 type Props = {
-  wall: Wall; selected: string; grid: boolean; tool: Tool
+  wall: Wall; selected: string; grid: boolean; tool: Tool; overlay?: boolean
+  preview?(object?: WallObject): void
   select(id: string): void; commit(object: WallObject): void
 }
 const corners = (o: WallObject) => [
@@ -18,11 +19,15 @@ function contains(p: Point, o: WallObject) {
   return p.x >= o.x && p.x <= o.x+o.width && p.y >= o.y && p.y <= o.y+o.height
 }
 
-export function WallEditor({ wall, selected, grid, tool, select, commit }: Props) {
+export function WallEditor({ wall, selected, grid, tool, select, commit, overlay, preview }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [width, setWidth] = useState(0)
-  const [draft, setDraft] = useState<WallObject>()
+  const [draft, renderDraft] = useState<WallObject>()
+  function setDraft(object?: WallObject) {
+    renderDraft(object)
+    preview?.(object)
+  }
   const [cursor, setCursor] = useState('default')
   const scale = width / wall.width
   const height = wall.height * scale
@@ -100,6 +105,7 @@ export function WallEditor({ wall, selected, grid, tool, select, commit }: Props
           <Circle key={i+'-'+j} x={i*100*scale} y={j*100*scale} radius={1.1} fill="#606060" />))}
         {objects.map((o, i) => {
           const active = (draft?.id ?? selected) === o.id
+          if (overlay && !active) return null
           const color = active ? '#ffffff' : '#b0b0b0'
           const tag = String(i+1).padStart(2, '0') + '  ' + o.name.toUpperCase()
           const x = scale*o.x, y = scale*o.y, w = scale*o.width, h = scale*o.height
@@ -109,13 +115,13 @@ export function WallEditor({ wall, selected, grid, tool, select, commit }: Props
           const labelX = clamp(circle ? x + (w-labelWidth)/2 : x, 1, width - labelWidth) - x
           return <Group key={o.id} x={x} y={y}>
             {circle ? <Circle x={w/2} y={h/2} radius={w/2} {...paint} /> : <Rect width={w} height={h} {...paint} />}
-            <Group clipFunc={ctx => {
+            {!overlay && <Group clipFunc={ctx => {
               if (circle) ctx.arc(w/2, h/2, w/2, 0, Math.PI*2)
               else ctx.rect(0, 0, w, h)
             }}>
               {Array.from({ length: Math.ceil((w+h)/9) }, (_, j) =>
                 <Line key={j} points={[j*9,0,j*9-h,h]} stroke={color} opacity={active ? 0.27 : 0.14} />)}
-            </Group>
+            </Group>}
             {(w > 32 || active) && <Group x={labelX} y={y >= 30 ? -29 : 9}>
               <Rect width={labelWidth} height={19} fill={active ? '#fafafa' : '#111111'} />
               <Text x={6} y={3} text={tag} width={labelWidth-10} wrap="none" ellipsis

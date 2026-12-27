@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import type { Setup } from '../../bridge'
 
-type History = { past: Setup[]; current: Setup; future: Setup[] }
+type History<T> = { past: T[]; current: T; future: T[] }
 
-export function useHistory(initial: Setup) {
-  const [history, set] = useState<History>({ past: [], current: initial, future: [] })
+export function useHistory<T>(initial: T) {
+  const [history, set] = useState<History<T>>({ past: [], current: initial, future: [] })
   const { current, past, future } = history
   return {
     current, canUndo: past.length > 0, canRedo: future.length > 0,
-    reset(next: Setup) { set({ past: [], current: next, future: [] }) },
-    commit(next: Setup) {
+    reset(next: T) { set({ past: [], current: next, future: [] }) },
+    commit(next: T) {
       if (JSON.stringify(current) === JSON.stringify(next)) return
       set({ past: [...past.slice(-79), current], current: next, future: [] })
     },

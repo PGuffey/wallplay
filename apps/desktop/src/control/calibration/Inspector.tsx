@@ -1,5 +1,5 @@
 import { Circle, Square, Copy, Trash2, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Wall, WallObject, Quad } from '@wallplay/contracts'
 import type { DisplayInfo } from '../../bridge'
 import { cornerNames } from './Alignment'
@@ -23,12 +23,14 @@ function Field({ label, value, update }: { label: string; value: string | number
 }
 
 type Props = {
+  children?: ReactNode
   wall: Wall; active?: WallObject; select(key: string): void
   change(o: WallObject): void; remove(): void; duplicate(): void
 }
 
-export function Inspector({ wall, active, select, change, remove, duplicate }: Props) {
+export function Inspector({ wall, active, select, change, remove, duplicate, children }: Props) {
   return <aside>
+    {children}
     <div className="objects">
       <h3>Objects <small>{String(wall.objects.length).padStart(2, '0')}</small></h3>
       <div className="list">

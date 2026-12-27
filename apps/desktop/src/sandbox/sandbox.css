@@ -1,0 +1,55 @@
+.dev-mode, .sandbox footer label, .stats, .layout-picker, .test-layout form {
+  display: flex; align-items: center; gap: 9px;
+}
+.dev-mode { color: var(--gray); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; margin-right: 13px }
+.sandbox h1 { position: relative; max-width: 31vw; overflow: visible; min-width: 0 }
+.sandbox h1 select {
+  appearance: none; field-sizing: content; max-width: 100%; cursor: pointer; text-overflow: ellipsis;
+  padding: 3px 44px 3px 0; border: none; background: transparent; font: inherit; letter-spacing: inherit;
+}
+.sandbox h1 select:hover { color: #c6c6c6 }
+.sandbox h1 svg { position: absolute; width: 24px; height: 24px; right: 5px; top: calc(50% - 12px); pointer-events: none }
+.sandbox option,.sandbox optgroup { font: 14px var(--mono); background: #141414; color: white }
+.sandbox .player-count { width: 70px; height: 36px; padding: 0 10px }
+.sandbox header .primary { min-width: 110px }
+.sandbox .switch { margin-right: 8px }
+.sandbox .switch button { padding-inline: 12px; min-width: 52px }
+.sandbox .stage { position: relative; padding: clamp(16px, 1.8vw, 40px) }
+.play-area { position: absolute }
+.play-area > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.sandbox .stage [role=alert] {
+  position: absolute; inset: 0; background: #050505ea; display: grid; place-items: center;
+  padding: 24px; overflow-wrap: anywhere; user-select: text; overflow-y: auto;
+}
+.sandbox footer { padding-right: 8px; height: 48px }
+.sandbox footer select { cursor: pointer; width: auto; font-size: 12px; padding: 5px; border-color: transparent; background: transparent }
+.sandbox footer select:hover { border-color: #424242 }
+.stats { gap: 14px; color: var(--paper); font-size: 12px }
+.stats svg { width: 72px; height: 22px }
+.stats span + span { border-left: 1px solid #424242; padding-left: 14px; color: var(--gray) }
+.sandbox .bottom kbd { padding: 1px 6px; border: 1px solid #434343; font: 11px var(--mono); color: #eee }
+.sandbox kbd + kbd { margin-left: -4px }
+.sandbox .objects { min-height: 120px }
+.sandbox .test-layout { padding: 14px 20px 18px; border-bottom: 1px solid var(--edge) }
+.test-layout h3 { margin-bottom: 8px }
+.test-layout button { height: 35px; padding-inline: 7px }
+.test-layout input,.test-layout select { padding: 6px 9px; font-size: 13px; height: 35px }
+.test-layout form { margin-top: 10px }
+.test-layout p { line-height: 1.4; margin-right: auto }
+.test-layout > p { margin-top: 8px; overflow-wrap: anywhere }
+.layout-picker { gap: 3px }
+.layout-picker select { margin-right: 4px }
+@media(max-height: 800px), (max-width: 1160px) {
+  .sandbox .test-layout { padding: 9px 16px 12px }
+  .test-layout h3 { margin-bottom: 4px }
+  .sandbox .objects { min-height: 108px }
+  .sandbox header button { padding-inline: 9px }
+  .sandbox .switch button { min-width: 45px; padding-inline: 9px }
+  .sandbox .bar button { padding-inline: 8px; gap: 7px }
+  .sandbox .state { display: none }
+  .sandbox footer { height: 41px }
+}
+@media(max-width: 1160px) {
+  .sandbox .bar em { margin-inline: 4px }
+  .sandbox h1 { max-width: 33vw }
+}

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Circle, Download, Gamepad2, Grid3X3, Monitor, MousePointer2, Pause, Play, Power,
-  Redo2, Save, Scan, Square, Undo2, X, Maximize, Crosshair, Info, Pencil } from 'lucide-react'
+  Redo2, Save, Scan, Square, Undo2, X, Maximize, Crosshair, Info, Pencil, Terminal } from 'lucide-react'
 import type { Quad, WallObject } from '@wallplay/contracts'
-import { fitObject, identityCorners } from '@wallplay/geometry'
+import { copyObject, editWall } from './calibration/objects'
+import { identityCorners } from '@wallplay/geometry'
 import type { Setup, DisplayInfo } from '../bridge'
 import { useHistory } from './calibration/history'
 import type { Tool } from './calibration/WallEditor'
@@ -14,6 +15,7 @@ import { drawPattern } from '../output/calibration-pattern'
 import type { Entry } from '../output/catalog'
 import { gameHost } from '../output/game-host'
 
+const Sandbox = lazy(async () => ({ default: (await import('../sandbox/Sandbox')).Sandbox }))
 const WallEditor = lazy(async () => ({ default: (await import('./calibration/WallEditor')).WallEditor }))
 
 type Initial = { setup: Setup; displays: DisplayInfo[] }
@@ -37,6 +39,7 @@ function Studio({ setup, displays }: Initial) {
   const [saved, markSaved] = useState(setup)
   const [saving, setSaving] = useState(false)
   const [status, notify] = useState('')
+  const [sandbox, showSandbox] = useState(location.hash === '#sandbox')
   const [library, showLibrary] = useState(false)
   const [align, setAlign] = useState(false)
   const [draft, preview] = useState<Quad>()
@@ -103,12 +106,10 @@ function Studio({ setup, displays }: Initial) {
     catch (e) { error(e) }
   }
   function update(o: WallObject) {
-    const item = fitObject(o, wall)
-    const exists = wall.objects.some(other => other.id === o.id)
-    if (!exists && wall.objects.length >= 256) { notify('Limit of 256 objects reached'); return }
-    const objects = exists ? wall.objects.map(other => other.id === o.id ? item : other) : [...wall.objects, item]
-    commit({ ...current, wall: { ...wall, objects } })
-    select(item.id)
+    const next = editWall(wall, o)
+    if (!next) { notify('Limit of 256 objects reached'); return }
+    commit({ ...current, wall: next })
+    select(o.id)
     setTool('select')
   }
   function remove() {
@@ -118,8 +119,7 @@ function Studio({ setup, displays }: Initial) {
     select(objects.at(-1)?.id ?? '')
   }
   function duplicate() {
-    if (active) update({ ...active, id: crypto.randomUUID(), name: active.name.slice(0,55)+' copy',
-      x: active.x+32, y: active.y+32 })
+    if (active) update(copyObject(active))
   }
   function changeCorners(corners: Quad, done: boolean) {
     preview(done ? undefined : corners)
@@ -153,7 +153,7 @@ function Studio({ setup, displays }: Initial) {
         if (e.key === 'Escape' && !e.repeat) pause()
         return
       }
-      if (library) return
+      if (library || sandbox) return
       const cmd = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (cmd && k === 's') { e.preventDefault(); if (!saving) void save() }
@@ -180,17 +180,23 @@ function Studio({ setup, displays }: Initial) {
     <nav>
       <div className="brand"><i aria-hidden="true" />Wallplay</div>
       {!playing && <div className="tabs">
-        <button aria-pressed={!library} onClick={() => showLibrary(false)}><Scan />Calibration</button>
-        <button aria-pressed={library} onClick={() => showLibrary(true)}><Gamepad2 />Library</button>
+        <button aria-pressed={!sandbox && !library} onClick={() => { showSandbox(false); showLibrary(false) }}><Scan />Calibration</button>
+        <button aria-pressed={!sandbox && library} onClick={() => { showSandbox(false); showLibrary(true) }}><Gamepad2 />Library</button>
+        <button aria-pressed={sandbox} onClick={() => showSandbox(!sandbox)}><Terminal />Sandbox</button>
       </div>}
       <div className="spacer" />
-      <button aria-label={live ? 'Stop output' : 'Open output'} className={'secondary '+(live ? 'live' : '')} onClick={toggleOutput} title={display.name}>
-        {live ? <Power /> : <Monitor />}{live ? 'Stop output' : 'Open output'}</button>
-      {!library && !playing && <button aria-label={saving ? 'Saving…' : 'Save layout'} className="primary" onClick={save} disabled={saving} title="Ctrl + S">
+      {sandbox && <>
+        <span className="dev-mode"><Terminal />{live ? 'Studio output unchanged' : 'Developer mode'}</span>
+        <button className="secondary" onClick={() => showSandbox(false)}><X />Exit sandbox</button>
+      </>}
+      {!sandbox && <button aria-label={live ? 'Stop output' : 'Open output'} className={'secondary '+(live ? 'live' : '')} onClick={toggleOutput} title={display.name}>
+        {live ? <Power /> : <Monitor />}{live ? 'Stop output' : 'Open output'}</button>}
+      {!sandbox && !library && !playing && <button aria-label={saving ? 'Saving…' : 'Save layout'} className="primary" onClick={save} disabled={saving} title="Ctrl + S">
         <Save />{saving ? 'Saving…' : 'Save layout'}</button>}
     </nav>
-    {library && <Library back={() => showLibrary(false)} start={launch} />}
-    <div className="studio" hidden={library}>
+    {sandbox && <Suspense fallback={<p className="loading">Opening sandbox…</p>}><Sandbox studio={wall} /></Suspense>}
+    {!sandbox && library && <Library back={() => showLibrary(false)} start={launch} />}
+    <div className="studio" hidden={library || sandbox}>
       {playing ? <header><h1>{playing}</h1><div className="spacer" />
         <button aria-label={paused ? 'Resume' : 'Pause'} onClick={pause}>{paused ? <Play/> : <Pause/>}{paused ? 'Resume' : 'Pause'}</button>
         <button aria-label="Exit game" onClick={stop}><X />Exit game</button></header> :
@@ -251,6 +257,6 @@ function Studio({ setup, displays }: Initial) {
         <button onClick={() => window.desktop.exportWall(wall).then(ok => ok && notify('Layout exported')).catch(error)}>
           <Download />Export JSON</button></div>}
     </div>
-    {status && <button className="toast" role="status" onClick={() => notify('')}>{status}<X /></button>}
+    {status && !sandbox && <button className="toast" role="status" onClick={() => notify('')}>{status}<X /></button>}
   </main>
 }
