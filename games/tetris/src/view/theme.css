@@ -1,0 +1,123 @@
+/* Local game surface only. Keep the desktop controller and projection controls neutral. */
+:root {
+  --cell: min(3.52svh, 3.23vw, 52px);
+  --type: 'Wallplay Wide', monospace;
+  --ink: #06081b;
+  --spectrum: linear-gradient(90deg,
+    var(--red) 0 14.28%, var(--orange) 14.28% 28.57%, var(--gold) 28.57% 42.85%,
+    var(--lime) 42.85% 57.14%, var(--cyan) 57.14% 71.42%, var(--blue) 71.42% 85.71%,
+    var(--magenta) 85.71%);
+}
+
+* { box-sizing: border-box }
+body {
+  margin: 0 auto;
+  min-height: 100svh;
+  width: calc(27 * var(--cell));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  align-content: center;
+  align-items: center;
+  row-gap: calc(.55 * var(--cell));
+  background: #000;
+  font: 14px 'Cascadia Mono', Consolas, monospace;
+  color: #f6f7ff;
+  text-align: center;
+}
+.game-title {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: .8em;
+  margin: 0 0 .3em;
+  font: normal calc(1.04 * var(--cell))/1 var(--type);
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.game-title::before, .game-title::after {
+  content: '';
+  height: .22em;
+  background: var(--spectrum);
+  flex: 1;
+}
+.game-title::after { transform: scaleX(-1) }
+#stats { display: contents }
+#score, #level, #high-score {
+  white-space: pre-line;
+  font: normal calc(.76 * var(--cell))/1.4 var(--type);
+  color: #f4f5ff;
+}
+#score { --accent: var(--cyan) }
+#level { --accent: #ff78d4 }
+#high-score { --accent: var(--gold) }
+#score::first-line, #level::first-line, #high-score::first-line {
+  font: normal max(11px, calc(.43 * var(--cell)))/1.8 var(--type);
+  color: var(--accent);
+  letter-spacing: .055em;
+}
+.game-container {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.scan-line { display: none }
+canvas { image-rendering: pixelated; display: block }
+#tetris {
+  width: calc(12 * var(--cell));
+  height: calc(20 * var(--cell));
+  outline: 1px solid #5862a6;
+  box-shadow: 0 0 0 5px #12142d, 0 0 0 6px #232657, 0 0 32px #5146ef26;
+}
+.hold-container { --accent: #ff6ed6 }
+.preview-container { --accent: #54e3ff }
+.hold-container, .preview-container {
+  width: calc(6.25 * var(--cell));
+  padding: calc(.6 * var(--cell)) 0;
+  background: linear-gradient(#151634, var(--ink));
+  border: 1px solid #303264;
+  border-top: 3px solid var(--accent);
+  text-align: center;
+}
+.hold-label, .preview-label {
+  font: normal max(11px, calc(.55 * var(--cell)))/1 var(--type);
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: calc(.6 * var(--cell));
+}
+#preview,#hold {
+  margin: auto;
+  width: calc(5 * var(--cell));
+  height: calc(5 * var(--cell));
+}
+#controls {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .6em 1.2em;
+  margin-top: calc(.44 * var(--cell));
+  color: #a3a9ca;
+  text-transform: uppercase;
+  font-size: clamp(10px, calc(.38 * var(--cell)), 17px);
+}
+#controls span { white-space: nowrap }
+kbd {
+  display: inline-block; color: #ecf1ff; border: 1px solid #3a4062;
+  padding: .2em .45em; font: inherit; background: #101329;
+}
+.boot-overlay {
+  position: fixed; inset: 0; z-index: 10; display: grid;
+  place-items: center; background: black;
+  font: normal clamp(12px, 2.25vw, 26px)/1.5 var(--type);
+  color: #f7f8ff;
+}
+#bootText::after { content: ''; display: block; margin-top: .9em; height: 5px; background: var(--spectrum) }
+@media (max-width: 620px) and (orientation: portrait) {
+  :root { --cell: min(4.35vw, 2.88svh) }
+  body { width: 96vw }
+  .game-container { display: grid; grid-template-columns: 1fr 1fr; row-gap: 1em; justify-items: center }
+  #tetris { grid-column: 1 / -1; grid-row: 1 }
+  #controls { gap: 8px }
+  canvas { image-rendering: auto }
+}
