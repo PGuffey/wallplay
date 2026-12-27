@@ -1,0 +1,19 @@
+{
+  "name": "@wallplay/desktop",
+  "productName": "Wallplay",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/main.cjs",
+  "type": "module",
+  "dependencies": {
+    "@wallplay/contracts": "*",
+    "@wallplay/game-sdk": "*",
+    "@wallplay/geometry": "*",
+    "@wallplay/projection": "*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-konva": "^19.2.0",
+    "konva": "^10.0.0",
+    "lucide-react": "^0.577.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@wallplay/tetris",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@wallplay/game-sdk": "*",
+    "@wallplay/geometry": "*",
+    "@wallplay/contracts": "*"
+  }
+}

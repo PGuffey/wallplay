@@ -1,1 +1,11 @@
 /wallplay_resources/
+
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+/coverage/
+/test-results/
+/playwright-report/
+.env
+.env.local
