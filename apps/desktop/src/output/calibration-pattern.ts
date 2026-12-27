@@ -1,6 +1,8 @@
-import type { Wall } from '@wallplay/contracts'
+import { appendShape } from './shape-path'
+import type { Wall, Point } from '@wallplay/contracts'
 
-export function drawPattern(canvas: HTMLCanvasElement, wall: Wall, grid: boolean) {
+export function drawPattern(canvas: HTMLCanvasElement, wall: Wall, grid: boolean,
+  trace: Point[] = [], aim?: Point) {
   const ctx = canvas.getContext('2d')!
   const { width: w, height: h } = wall
   ctx.fillStyle = '#000'
@@ -24,8 +26,31 @@ export function drawPattern(canvas: HTMLCanvasElement, wall: Wall, grid: boolean
     ctx.lineWidth = 3
     ctx.strokeStyle = '#fff'
     ctx.beginPath()
-    if (o.kind === 'circle') ctx.arc(o.x + o.width / 2, o.y + o.height / 2, o.width / 2, 0, Math.PI * 2)
-    else ctx.rect(o.x, o.y, o.width, o.height)
+    appendShape(ctx, o)
     ctx.stroke()
   })
+  if (!trace.length && !aim) return
+  ctx.strokeStyle = ctx.fillStyle = '#fff'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  trace.forEach((p, i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y))
+  ctx.stroke()
+  if (aim) {
+    ctx.beginPath()
+    ctx.moveTo(aim.x-12, aim.y)
+    ctx.lineTo(aim.x+12, aim.y)
+    ctx.moveTo(aim.x, aim.y-12)
+    ctx.lineTo(aim.x, aim.y+12)
+    ctx.stroke()
+    if (trace.length) {
+      ctx.save()
+      ctx.setLineDash([10, 7])
+      ctx.beginPath()
+      ctx.moveTo(trace.at(-1)!.x, trace.at(-1)!.y)
+      ctx.lineTo(aim.x, aim.y)
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
+  for (const p of trace) ctx.fillRect(p.x-5, p.y-5, 10, 10)
 }

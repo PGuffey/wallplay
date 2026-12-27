@@ -222,3 +222,14 @@ article h2 { flex: 1; font-size: 20px; overflow: hidden; text-overflow: ellipsis
   .list button { gap: 8px; padding-inline: 8px }
   .title h1 { max-width: 38vw }
 }
+
+.bar .point-count {
+  display: inline-flex; gap: 9px; align-items: center; min-width: 110px; margin-right: 5px;
+}
+.inspector p { margin-top: 12px; line-height: 1.6 }
+.list button:disabled { opacity: .65 }
+@media (max-width: 1160px) {
+  .bar button, .sandbox .bar button { padding-inline: 7px; gap: 6px }
+  .bar em { margin-inline: 4px }
+  .bar .point-count { min-width: 94px }
+}

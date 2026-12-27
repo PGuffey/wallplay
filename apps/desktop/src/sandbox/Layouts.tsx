@@ -20,9 +20,9 @@ const shelf: Wall = { ...course, id: 'fixture', name: 'Shelf and clock', width: 
   ],
 }
 
-type Props = { studio: Wall; wall: Wall; choose(wall: Wall): void }
+type Props = { tracing: boolean; studio: Wall; wall: Wall; choose(wall: Wall): void }
 
-export function Layouts({ studio, wall, choose }: Props) {
+export function Layouts({ studio, wall, choose, tracing }: Props) {
   const [saved, setSaved] = useState<Wall[]>([])
   const [mode, setMode] = useState<'save' | 'delete'>()
   const [name, setName] = useState('')
@@ -61,25 +61,25 @@ export function Layouts({ studio, wall, choose }: Props) {
   return <section className="test-layout">
     <h3>Test layout {changed && <small>Edited</small>}</h3>
     <div className="layout-picker">
-      <select aria-label="Test layout" value={wall.id} disabled={!!mode || busy && !error}
+      <select aria-label="Test layout" value={wall.id} disabled={tracing || !!mode || busy && !error}
         onChange={e => { choose(layouts.find(w => w.id === e.target.value)!); e.currentTarget.blur() }}>
         <optgroup label="Presets">{presets.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</optgroup>
         {saved.length > 0 && <optgroup label="Saved layouts">
           {saved.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
         </optgroup>}
       </select>
-      <button aria-label="Reset test layout" title="Reset to saved layout" disabled={!changed || !!mode}
+      <button aria-label="Reset test layout" title="Reset to saved layout" disabled={tracing || !changed || !!mode}
         onClick={() => choose(original)}><RotateCcw /></button>
-      <button aria-label="Save test layout" title="Save test layout" disabled={busy || !!mode}
+      <button aria-label="Save test layout" title="Save test layout" disabled={tracing || busy || !!mode}
         onClick={() => { setName(custom ? wall.name : ''); setMode('save') }}><Save /></button>
-      {custom && <button aria-label="Delete test layout" title="Delete test layout" disabled={busy || !!mode}
+      {custom && <button aria-label="Delete test layout" title="Delete test layout" disabled={tracing || busy || !!mode}
         onClick={() => setMode('delete')}><Trash2 /></button>}
     </div>
     {mode && <form onSubmit={e => { e.preventDefault(); void submit() }}>
       {mode === 'save' ? <input autoFocus aria-label="Layout name" placeholder="Layout name" required
         maxLength={60} value={name} onChange={e => setName(e.target.value)}
         onKeyDown={e => { if (e.key === 'Escape' && !busy) setMode(undefined) }}/> : <p>Delete this layout?</p>}
-      <button className="primary" disabled={busy || (mode === 'save' &&
+      <button className="primary" disabled={tracing || busy || (mode === 'save' &&
         (!name.trim() || duplicate))}>
         <Check />{mode === 'delete' ? 'Delete' : custom && name.trim() === original.name ? 'Update' : 'Save'}</button>
       <button type="button" aria-label="Cancel" disabled={busy} onClick={() => {setMode(undefined); setError('')}}><X /></button>

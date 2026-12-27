@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Circle, Monitor, MousePointer2, Pause, Play, Redo2, RotateCcw,
-  ScanLine, Square, StepForward, Undo2, X } from 'lucide-react'
+import { ChevronDown, Monitor, Pause, Play, Redo2, RotateCcw,
+  ScanLine, StepForward, Undo2, X } from 'lucide-react'
 import type { Wall, WallObject } from '@wallplay/contracts'
 import { copyObject, editWall } from '../control/calibration/objects'
 import { library, type Entry } from '../output/catalog'
 import type { FrameMetrics } from '../output/game-host'
 import { Inspector } from '../control/calibration/Inspector'
-import { WallEditor, type Tool } from '../control/calibration/WallEditor'
+import { DrawingTools, editHint, useDrawing } from '../control/calibration/DrawingTools'
+import { WallEditor } from '../control/calibration/WallEditor'
 import { useHistory } from '../control/calibration/history'
 import { course, Layouts } from './Layouts'
 import { createPreview, sessionSaves, viewport, type Features } from './preview'
@@ -57,7 +58,8 @@ export function Sandbox({ studio }: { studio: Wall }) {
   const [speed, setSpeed] = useState(1)
   const [paused, pause] = useState(false)
   const [debug, toggleDebug] = useState(false)
-  const [tool, setTool] = useState<Tool>('select')
+  const drawing = useDrawing(wall, change)
+  const { tool, setTool } = drawing
   const [selected, select] = useState('')
   const [features, ready] = useState<Features | null>(null)
   const [metrics, measure] = useState<FrameMetrics[]>([])
@@ -112,6 +114,7 @@ export function Sandbox({ studio }: { studio: Wall }) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if ((e.target as HTMLElement)?.closest('input, select') || e.repeat) return
+      if (drawing.key(e)) return
       const k = e.key.toLowerCase()
       if (k === 'escape') {
         if (tool !== 'select') setTool('select')
@@ -161,12 +164,12 @@ export function Sandbox({ studio }: { studio: Wall }) {
     <div className="workspace">
       <section className="surface">
         <div className="bar">
-          <button aria-label="Select" aria-pressed={tool === 'select'} title="Select or move" onClick={() => setTool('select')}><MousePointer2 /></button>
-          <button aria-pressed={tool === 'rectangle'} onClick={() => setTool('rectangle')}><Square />Rectangle</button>
-          <button aria-pressed={tool === 'circle'} onClick={() => setTool('circle')}><Circle />Circle</button>
-          <em />
-          <button aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}><Undo2 /></button>
-          <button aria-label="Redo" title="Redo" disabled={!history.canRedo} onClick={history.redo}><Redo2 /></button>
+          <DrawingTools drawing={drawing} />
+          {tool !== 'polygon' && <>
+            <em />
+            <button aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={history.undo}><Undo2 /></button>
+            <button aria-label="Redo" title="Redo" disabled={!history.canRedo} onClick={history.redo}><Redo2 /></button>
+          </>}
           <div className="spacer" />
           <button aria-pressed={debug} onClick={() => toggleDebug(!debug)}
             title={features?.hasDebug ? 'Show game collision shapes' : 'This game exposes only mapped wall outlines'}>
@@ -177,7 +180,7 @@ export function Sandbox({ studio }: { studio: Wall }) {
             <canvas ref={screen} data-testid="sandbox-view" width={target.width} height={target.height} />
             <div className="play-area" style={{ inset: viewport(wall, target).inset }}>
               <canvas ref={overlay} data-testid="sandbox-debug" width={wall.width} height={wall.height} hidden={!debug} />
-              <WallEditor overlay grid={false} selected={selected} select={select} tool={tool} wall={wall}
+              <WallEditor overlay grid={false} selected={selected} select={select} drawing={drawing} wall={wall} notify={notify}
                 preview={features?.hasLiveWall ? previewObject : undefined} commit={change} />
             </div>
           </div>
@@ -195,12 +198,13 @@ export function Sandbox({ studio }: { studio: Wall }) {
           </label>
         </footer>
       </section>
-      <Inspector wall={wall} active={active} select={select} change={change} duplicate={duplicate} remove={remove}>
-        <Layouts studio={studio} wall={wall} choose={choose} />
+      <Inspector wall={wall} tracing={tool === 'polygon'} active={active} select={select} change={change} duplicate={duplicate} remove={remove}>
+        <Layouts tracing={drawing.vertices.length > 0} studio={studio} wall={wall} choose={choose} />
       </Inspector>
     </div>
     <div className="bottom">
-      {tool !== 'select' ? 'Drag on the wall to draw · Esc to cancel' :
+      {tool === 'polygon' ? drawing.hint : tool !== 'select' ? 'Drag on the wall to draw · Esc to cancel' :
+        active?.kind === 'polygon' ? editHint :
         <>{entry === demo && <><kbd>←</kbd><kbd>→</kbd> Paddle <kbd>Space</kbd> Serve</>}<kbd>Esc</kbd> Pause</>}
       <div className="spacer" />
       {features && <><i className="on"/>{features.hasLiveWall ? 'Live wall edits' : 'Wall edits restart game'}<span>·</span></>}

@@ -1,5 +1,6 @@
 import type { Quad, Wall } from '@wallplay/contracts'
 import type { GameModule } from '@wallplay/game-sdk'
+import { appendShape } from '../output/shape-path'
 import { projector } from '@wallplay/projection'
 import { gameHost, type FrameMetrics } from '../output/game-host'
 import type { Desktop } from '../bridge'
@@ -33,8 +34,7 @@ function outlines(ctx: CanvasRenderingContext2D, wall: Wall) {
   ctx.strokeStyle = '#ff5da2'
   for (const o of wall.objects) {
     ctx.beginPath()
-    if (o.kind === 'circle') ctx.arc(o.x + o.width/2, o.y + o.height/2, o.width/2, 0, 2*Math.PI)
-    else ctx.rect(o.x, o.y, o.width, o.height)
+    appendShape(ctx, o)
     ctx.stroke()
   }
 }

@@ -1,13 +1,45 @@
 import type { GameContext } from '@wallplay/game-sdk'
 import type { Point, WallObject } from '@wallplay/contracts'
-import { clamp } from '@wallplay/geometry'
+import { clamp, pointInPolygon, polygonVertices, signedArea } from '@wallplay/geometry'
 
 type Layout = GameContext['wall']
-type Surface = Pick<WallObject, 'x' | 'y' | 'width' | 'height' | 'kind'>
+type Surface = Pick<WallObject, 'x' | 'y' | 'width' | 'height' | 'kind'> & { vertices?: Point[] }
+
+// Expand normalized outlines once per wall snapshot, outside the physics loop.
+function surfaces(wall: Layout): Surface[] {
+  return wall.objects.map(o => o.kind === 'polygon' ? { ...o, vertices: polygonVertices(o) } : o)
+}
+
+// Clamp the projection to each edge segment. The nearest point yields a flat
+// edge normal or a radial corner normal, also inside the recess of a concave wall.
+function polygonContact(p: Point, r: number, vertices: Point[]) {
+  let dx = 0, dy = 0, best = Infinity
+  let a = vertices[vertices.length - 1]
+  for (const b of vertices) {
+    const ex = b.x - a.x, ey = b.y - a.y
+    const length2 = ex * ex + ey * ey
+    const t = clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / length2, 0, 1)
+    const x = p.x - (a.x + t * ex), y = p.y - (a.y + t * ey)
+    const d2 = x * x + y * y
+    if (d2 === 0) {
+      const sign = Math.sign(signedArea(vertices)) / Math.sqrt(length2)
+      return { nx: ey * sign, ny: -ex * sign, depth: r }
+    }
+    if (d2 < best) { dx = x; dy = y; best = d2 }
+    a = b
+  }
+  const d = Math.sqrt(best)
+  const distance = pointInPolygon(p, vertices) ? -d : d
+  if (distance >= r - 1e-8) return
+  return { nx: dx / distance, ny: dy / distance, depth: r - distance }
+}
 
 // The closest point on a box gives radial normals on its corners as well as
 // flat normals along its edges. Circle coordinates also describe a bounding box.
-function contact({ x, y }: Point, r: number, o: Surface) {
+function contact(p: Point, r: number, o: Surface) {
+  const { x, y } = p
+  if (x + r <= o.x || y + r <= o.y || x - r >= o.x + o.width || y - r >= o.y + o.height) return
+  if (o.vertices) return polygonContact(p, r, o.vertices)
   const radius = o.kind === 'circle' ? o.width / 2 : 0
   const dx = x - (radius ? o.x + radius : clamp(x, o.x, o.x + o.width))
   const dy = y - (radius ? o.y + radius : clamp(y, o.y, o.y + o.height))
@@ -18,7 +50,7 @@ function contact({ x, y }: Point, r: number, o: Surface) {
 }
 
 export function createArena(initial: Layout) {
-  let wall = initial
+  let wall = initial, solids = surfaces(wall)
   const { width, height } = initial
   const scale = Math.min(width, height)
   const r = scale / 60, speed = scale * .64
@@ -30,7 +62,7 @@ export function createArena(initial: Layout) {
   let ticks = 0, remainder = 0, blocked = false
 
   function overlaps(point: Point) {
-    return !!contact(point, r, paddle) || wall.objects.some(o => contact(point, r, o))
+    return !!contact(point, r, paddle) || solids.some(o => contact(point, r, o))
   }
 
   // Live edits can cover the ball entirely. Seek a nearby open spot once,
@@ -98,9 +130,13 @@ export function createArena(initial: Layout) {
       }
       ball.x += ball.vx / hz
       ball.y += ball.vy / hz
-      for (const o of wall.objects) {
-        const hit = contact(ball, r, o)
-        if (hit) bounce(hit.nx, hit.ny, hit.depth)
+      for (const o of solids) {
+        // Inside a notch, both sides of the same polygon may touch at once.
+        for (let pass = 0; pass < (o.vertices ? 3 : 1); pass++) {
+          const hit = contact(ball, r, o)
+          if (!hit) break
+          bounce(hit.nx, hit.ny, hit.depth)
+        }
       }
       const hit = contact(ball, r, paddle)
       if (hit) bounce(hit.nx, hit.ny, hit.depth, true)
@@ -115,6 +151,10 @@ export function createArena(initial: Layout) {
     ball, paddle, trail, sparks, serve, advance,
     get wall() { return wall },
     get blocked() { return blocked },
-    setWall(next: Layout) { wall = next; relocate() },
+    setWall(next: Layout) {
+      wall = next
+      solids = surfaces(wall)
+      relocate()
+    },
   }
 }

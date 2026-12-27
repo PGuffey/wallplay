@@ -1,4 +1,4 @@
-import { Circle, Square, Copy, Trash2, RotateCcw } from 'lucide-react'
+import { Circle, Square, Pentagon, Copy, Trash2, RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Wall, WallObject, Quad } from '@wallplay/contracts'
 import type { DisplayInfo } from '../../bridge'
@@ -23,27 +23,31 @@ function Field({ label, value, update }: { label: string; value: string | number
 }
 
 type Props = {
-  children?: ReactNode
+  children?: ReactNode; tracing: boolean
   wall: Wall; active?: WallObject; select(key: string): void
   change(o: WallObject): void; remove(): void; duplicate(): void
 }
 
-export function Inspector({ wall, active, select, change, remove, duplicate, children }: Props) {
+export function Inspector({ wall, active, select, change, remove, duplicate, children, tracing }: Props) {
   return <aside>
     {children}
     <div className="objects">
       <h3>Objects <small>{String(wall.objects.length).padStart(2, '0')}</small></h3>
       <div className="list">
         {wall.objects.map((o, i) => {
-          const Icon = o.kind === 'circle' ? Circle : Square
-          return <button key={o.id} className={active?.id === o.id ? 'selected' : ''} onClick={() => select(o.id)}>
+          const Icon = o.kind === 'polygon' ? Pentagon : o.kind === 'circle' ? Circle : Square
+          return <button key={o.id} className={!tracing && active?.id === o.id ? 'selected' : ''} disabled={tracing} onClick={() => select(o.id)}>
             <code aria-hidden="true">{String(i + 1).padStart(2, '0')}</code><Icon /><span>{o.name}</span>
-            <code>{o.kind === 'circle' ? 'Ø ' + o.width : o.width+' × '+o.height}</code></button>
+            <code>{o.kind === 'polygon' ? o.points.length + ' pts' : o.kind === 'circle' ? 'Ø ' + o.width : o.width+' × '+o.height}</code></button>
         })}
-        {!wall.objects.length && <p>Choose a shape and drag on the wall to add an object.</p>}
+        {!wall.objects.length && <p>Choose a shape above the wall to add an object.</p>}
       </div>
     </div>
-    <section className="inspector">
+    {tracing ? <section className="inspector">
+      <h3>Trace outline</h3>
+      <p>Click each corner, then click the first point or press Enter to close the shape.</p>
+      <p>Hold Shift for horizontal or vertical edges. Backspace removes the last point.</p>
+    </section> : <section className="inspector">
       <h3>Properties
         {active && <><button title="Duplicate object" aria-label="Duplicate object" onClick={duplicate}><Copy /></button>
           <button className="delete" title="Delete object" aria-label="Delete object" onClick={remove}><Trash2 /></button></>}
@@ -55,11 +59,11 @@ export function Inspector({ wall, active, select, change, remove, duplicate, chi
           <Field label="Y" value={active.y} update={y => change({ ...active, y: +y })} />
           <Field label={active.kind === 'circle' ? 'Diameter' : 'Width'} value={active.width}
             update={w => change({ ...active, width: +w })} />
-          {active.kind === 'rectangle' && <Field label="Height" value={active.height}
+          {active.kind !== 'circle' && <Field label="Height" value={active.height}
             update={h => change({ ...active, height: +h })} />}
         </div>
       </div> : <p>Select a wall object to adjust its position and size.</p>}
-    </section>
+    </section>}
   </aside>
 }
 

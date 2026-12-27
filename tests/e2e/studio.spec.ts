@@ -197,3 +197,89 @@ test('sandbox edits, steps, saves a separate layout and supports library games',
     expect(errors).toEqual([])
   } finally { await app.close() }
 })
+
+test('trace, edit and reopen a concave polygon in calibration and the sandbox', async ({}, info) => {
+  test.setTimeout(150000)
+  const data = info.outputPath('data')
+  await mkdir(data, { recursive: true })
+  const app = await electron.launch({
+    args: [await buildStudio(info.outputPath('studio'))],
+    env: { ...process.env, WALLPLAY_E2E: '1', WALLPLAY_DATA: data },
+  })
+  try {
+    const page = await app.firstWindow()
+    const errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const editor = page.getByTestId('wall')
+    await expect(editor.locator('canvas').first()).toBeVisible()
+    const box = (await editor.boundingBox())!
+    const pos = (x: number, y: number): [number, number] =>
+      [box.x + x*box.width/1600, box.y + y*box.height/900]
+    const click = (x: number, y: number) => page.mouse.click(...pos(x, y))
+    await button('Polygon').click()
+    await click(650, 100)
+    await click(1000, 500)
+    await click(1000, 100)
+    await click(650, 500)
+    await button('Finish').click()
+    await expect(page.getByText(/Edges must enclose/)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('Unsaved changes')).toHaveCount(0)
+
+    await page.keyboard.press('p')
+    await click(650, 100)
+    await click(820, 170)
+    await page.keyboard.press('Backspace')
+    await expect(button('Finish')).toBeDisabled()
+    await page.keyboard.down('Shift')
+    await click(1000, 106)
+    await page.keyboard.up('Shift')
+    for (const [x, y] of [[1000,220], [790,220], [790,500], [650,500], [650,100]]) await click(x, y)
+    await expect(page.getByText('6 pts')).toBeVisible()
+    await click(935, 335)
+    await expect(page.getByText('Select a wall object', { exact: false })).toBeVisible()
+    await click(700, 330)
+    await page.mouse.dblclick(...pos(850, 100))
+    await expect(page.getByText('7 pts')).toBeVisible()
+    await page.mouse.click(...pos(850, 100), { button:'right' })
+    await expect(page.getByText('6 pts')).toBeVisible()
+    await page.mouse.move(...pos(650, 500))
+    await page.mouse.down()
+    await page.mouse.move(...pos(590, 500), { steps: 3 })
+    await page.mouse.up()
+    const x = page.getByLabel('X', { exact:true })
+    expect(Number(await x.inputValue())).toBeLessThan(600)
+    await button('Undo').click()
+    expect(Number(await x.inputValue())).toBeGreaterThan(640)
+    await button('Save layout').click()
+    await expect(page.getByRole('status')).toHaveText('Wall and alignment saved')
+    const saved = JSON.parse(await readFile(resolve(data, 'layouts/studio.json'), 'utf8'))
+    expect(saved.objects.at(-1)).toMatchObject({ kind: 'polygon', points: [{x:0,y:0}, {x:1,y:0},
+      {}, {}, {}, {x:0,y:1}] })
+    await page.reload()
+    await expect(page.getByText('6 pts')).toBeVisible()
+    await button('Sandbox').click()
+    const sandbox = page.getByRole('region', { name:'Developer sandbox' })
+    await sandbox.getByLabel('Test layout', { exact:true }).selectOption('copy')
+    await button('Collisions').click()
+    await button('Pause').click()
+    const overlay = sandbox.getByTestId('sandbox-debug')
+    const edge = await overlay.evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d')!
+      const painted = (x: number) => ctx.getImageData(x-4, 330, 9, 1).data.some(value => value > 0)
+      return [painted(790), painted(1000)]
+    })
+    expect(edge).toEqual([true, false])
+    await button('Polygon').click()
+    const bounds = (await sandbox.getByTestId('wall').boundingBox())!
+    for (const [x,y] of [[.2,.8], [.4,.76], [.32,.92]]) {
+      await page.mouse.click(bounds.x + x*bounds.width, bounds.y + y*bounds.height)
+    }
+    await page.keyboard.press('Enter')
+    await expect(sandbox.getByText('3 pts')).toBeVisible()
+    await button('Exit sandbox').click()
+    await expect(page.getByText('3 pts')).toHaveCount(0)
+    expect(errors).toEqual([])
+  } finally { await app.close() }
+})

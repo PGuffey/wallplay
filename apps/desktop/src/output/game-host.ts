@@ -8,7 +8,13 @@ export type FrameMetrics = { fps: number; frameMs: number }
 
 function snapshot(wall: Wall): GameContext['wall'] {
   const copy = structuredClone(wall)
-  copy.objects.forEach(o => Object.freeze(o))
+  for (const o of copy.objects) {
+    if (o.kind === 'polygon') {
+      o.points.forEach(p => Object.freeze(p))
+      Object.freeze(o.points)
+    }
+    Object.freeze(o)
+  }
   Object.freeze(copy.objects)
   return Object.freeze(copy)
 }

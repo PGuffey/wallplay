@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Circle, Download, Gamepad2, Grid3X3, Monitor, MousePointer2, Pause, Play, Power,
-  Redo2, Save, Scan, Square, Undo2, X, Maximize, Crosshair, Info, Pencil, Terminal } from 'lucide-react'
-import type { Quad, WallObject } from '@wallplay/contracts'
+import { Download, Gamepad2, Grid3X3, Monitor, Pause, Play, Power,
+  Redo2, Save, Scan, Undo2, X, Maximize, Crosshair, Info, Pencil, Terminal } from 'lucide-react'
+import type { Point, Quad, WallObject } from '@wallplay/contracts'
 import { copyObject, editWall } from './calibration/objects'
 import { identityCorners } from '@wallplay/geometry'
 import type { Setup, DisplayInfo } from '../bridge'
 import { useHistory } from './calibration/history'
-import type { Tool } from './calibration/WallEditor'
+import { DrawingTools, editHint, useDrawing } from './calibration/DrawingTools'
 import { Inspector, DisplayPanel } from './calibration/Inspector'
 import { Alignment } from './calibration/Alignment'
 import { Library } from './launcher/Library'
@@ -45,7 +45,10 @@ function Studio({ setup, displays }: Initial) {
   const [draft, preview] = useState<Quad>()
   const [grid, setGrid] = useState(true)
   const [live, setLive] = useState(false)
-  const [tool, setTool] = useState<Tool>('select')
+  const drawing = useDrawing(wall, update)
+  const { tool, setTool, vertices } = drawing
+  const [aim, aimAt] = useState<Point>()
+  const [moving, move] = useState<WallObject>()
   const [selected, select] = useState(wall.objects[0]?.id ?? '')
   const [playing, play] = useState('')
   const [paused, setPaused] = useState(false)
@@ -69,11 +72,13 @@ function Studio({ setup, displays }: Initial) {
   }, [source])
   useEffect(() => {
     if (playing) return
-    source.width = wall.width
-    source.height = wall.height
-    drawPattern(source, wall, grid)
+    if (source.width !== wall.width) source.width = wall.width
+    if (source.height !== wall.height) source.height = wall.height
+    const shown = live && moving ? editWall(wall, moving) ?? wall : wall
+    const tracing = tool === 'polygon' && !align && !library && !sandbox
+    drawPattern(source, shown, grid, tracing ? vertices : [], tracing && live ? aim : undefined)
     output.current?.draw(points)
-  }, [wall, points, grid, playing, source, align, library])
+  }, [wall, points, grid, playing, source, align, library, sandbox, tool, vertices, aim, live, moving])
   useEffect(() => {
     if (!dirty) return
     function confirmClose(e: BeforeUnloadEvent) {
@@ -154,6 +159,7 @@ function Studio({ setup, displays }: Initial) {
         return
       }
       if (library || sandbox) return
+      if (!align && drawing.key(e)) return
       const cmd = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (cmd && k === 's') { e.preventDefault(); if (!saving) void save() }
@@ -191,7 +197,7 @@ function Studio({ setup, displays }: Initial) {
       </>}
       {!sandbox && <button aria-label={live ? 'Stop output' : 'Open output'} className={'secondary '+(live ? 'live' : '')} onClick={toggleOutput} title={display.name}>
         {live ? <Power /> : <Monitor />}{live ? 'Stop output' : 'Open output'}</button>}
-      {!sandbox && !library && !playing && <button aria-label={saving ? 'Saving…' : 'Save layout'} className="primary" onClick={save} disabled={saving} title="Ctrl + S">
+      {!sandbox && !library && !playing && <button aria-label={saving ? 'Saving…' : 'Save layout'} className="primary" onClick={save} disabled={saving || vertices.length > 0} title={vertices.length ? 'Finish the outline before saving' : 'Ctrl + S'}>
         <Save />{saving ? 'Saving…' : 'Save layout'}</button>}
     </nav>
     {sandbox && <Suspense fallback={<p className="loading">Opening sandbox…</p>}><Sandbox studio={wall} /></Suspense>}
@@ -216,45 +222,46 @@ function Studio({ setup, displays }: Initial) {
         <div className="spacer" />
         <div className="switch">
           <button aria-label="Map objects" aria-pressed={!align} onClick={() => setAlign(false)}><Crosshair />Map objects</button>
-          <button aria-label="Align output" aria-pressed={align} onClick={() => setAlign(true)}><Maximize />Align output</button>
+          <button aria-label="Align output" aria-pressed={align} onClick={() => { setTool('select'); setAlign(true) }}><Maximize />Align output</button>
         </div>
       </header>}
       <div className="workspace">
         <section className="surface">
           {!playing && <div className="bar">
-            {!align && <>
-              <button aria-label="Select" aria-pressed={tool==='select'} onClick={() => setTool('select')} title="Select (V)"><MousePointer2 /></button>
-              <button aria-label="Rectangle" aria-pressed={tool==='rectangle'} onClick={() => setTool('rectangle')} title="Draw rectangle (R)"><Square />Rectangle</button>
-              <button aria-label="Circle" aria-pressed={tool==='circle'} onClick={() => setTool('circle')} title="Draw circle (C)"><Circle />Circle</button>
-            </>}
+            {!align && <DrawingTools drawing={drawing} />}
             {align && <span>Projection preview</span>}
             <div className="spacer" />
-            <button title="Undo (Ctrl + Z)" aria-label="Undo" disabled={!history.canUndo} onClick={history.undo}><Undo2 /></button>
-            <button title="Redo (Ctrl + Y)" aria-label="Redo" disabled={!history.canRedo} onClick={history.redo}><Redo2 /></button>
-            <em />
+            {tool !== 'polygon' && <>
+              <button title="Undo (Ctrl + Z)" aria-label="Undo" disabled={!history.canUndo} onClick={history.undo}><Undo2 /></button>
+              <button title="Redo (Ctrl + Y)" aria-label="Redo" disabled={!history.canRedo} onClick={history.redo}><Redo2 /></button>
+              <em />
+            </>}
             <button aria-pressed={grid} onClick={() => setGrid(!grid)} title="Toggle grid"><Grid3X3 />Grid</button>
           </div>}
           <div className="stage">
             <div className={'bounds' + (!align && !playing ? ' mapping' : '')} style={{ aspectRatio: String(ratio), width: 'min(100cqw, '+(ratio*100)+'cqh)' }}>
               <canvas data-testid="projection" hidden={!align && !playing} width={wall.width} height={wall.height} ref={frame} />
               {!playing && (align ? <Alignment points={points} change={changeCorners} /> :
-                <Suspense fallback={null}><WallEditor wall={wall} selected={selected} select={select} tool={tool} grid={grid} commit={update} /></Suspense>)}
+                <Suspense fallback={null}><WallEditor wall={wall} selected={selected} select={select} drawing={drawing}
+                  grid={grid} commit={update} notify={notify} aimAt={live ? aimAt : undefined}
+                  preview={live ? move : undefined} /></Suspense>)}
             </div>
           </div>
           {!playing && <footer><Info />
-            {align ? 'Drag a corner to match the projected area.' : tool === 'select' ?
-              'Drag to move · Use corner handles to resize' : 'Click and drag on the wall to draw a '+tool+'.'}
+            {align ? 'Drag a corner to match the projected area.' : tool === 'polygon' ? drawing.hint :
+              active?.kind === 'polygon' && tool === 'select' ? editHint :
+              tool === 'select' ? 'Drag to move · Use corner handles to resize' : 'Click and drag on the wall to draw a '+tool+'.'}
             <div className="spacer"/><code>{align ? display.width+' × '+display.height : wall.width+' × '+wall.height}</code>
           </footer>}
         </section>
         {!playing && (align ? <DisplayPanel points={points} displays={displays} display={display}
           switchDisplay={switchDisplay} live={live} reset={() => changeCorners(identityCorners(), true)} /> :
-          <Inspector wall={wall} active={active} select={select} change={update} remove={remove} duplicate={duplicate} />)}
+          <Inspector wall={wall} tracing={tool === 'polygon'} active={active} select={select} change={update} remove={remove} duplicate={duplicate} />)}
       </div>
       {!playing && <div className="bottom"><i className={live ? 'on' : ''} />
         {live ? 'Output active' : 'Preview only'} <span>·</span> {display.name}
         <div className="spacer" />
-        <button onClick={() => window.desktop.exportWall(wall).then(ok => ok && notify('Layout exported')).catch(error)}>
+        <button disabled={vertices.length > 0} onClick={() => window.desktop.exportWall(wall).then(ok => ok && notify('Layout exported')).catch(error)}>
           <Download />Export JSON</button></div>}
     </div>
     {status && !sandbox && <button className="toast" role="status" onClick={() => notify('')}>{status}<X /></button>}

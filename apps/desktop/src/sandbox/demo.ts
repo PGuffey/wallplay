@@ -1,4 +1,6 @@
 import type { Game, GameContext } from '@wallplay/game-sdk'
+import { polygonVertices } from '@wallplay/geometry'
+import { appendShape } from '../output/shape-path'
 import { createArena } from './physics'
 
 type Arena = ReturnType<typeof createArena>
@@ -7,12 +9,7 @@ const tau = 2 * Math.PI
 
 function surfaces(ctx: Canvas, { wall }: Arena) {
   ctx.beginPath()
-  for (const { kind, x, y, width, height } of wall.objects) {
-    if (kind === 'circle') {
-      ctx.moveTo(x + width, y + width / 2)
-      ctx.arc(x + width / 2, y + width / 2, width / 2, 0, tau)
-    } else ctx.rect(x, y, width, height)
-  }
+  for (const object of wall.objects) appendShape(ctx, object)
 }
 
 function field(ctx: Canvas, arena: Arena) {
@@ -63,8 +60,13 @@ function field(ctx: Canvas, arena: Arena) {
   ctx.stroke()
 
   ctx.fillStyle = '#c5e8f8'
-  for (const { x, y, width: w, height: h, kind } of objects) {
+  for (const object of objects) {
+    const { x, y, width: w, height: h, kind } = object
     const n = Math.min(r, w / 4, h / 4)
+    if (kind === 'polygon') {
+      for (const p of polygonVertices(object)) ctx.fillRect(p.x - n * .24, p.y - n * .24, n * .48, n * .48)
+      continue
+    }
     for (const sign of [1, -1]) {
       const px = sign === 1 ? x : x + w, py = sign === 1 ? y : y + h
       if (kind === 'circle') {
